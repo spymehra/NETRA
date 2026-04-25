@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>NETRA v2.9</title>
+
+<style>
+body {
+  background:#0d1117;
+  color:#00ff9f;
+  font-family:monospace;
+  margin:0;
+}
+
+.header {
+  padding:15px;
+  background:#161b22;
+  border-bottom:1px solid #00ff9f;
+}
+
+.container {
+  width:90%;
+  margin:auto;
+  padding-top:20px;
+}
+
+.panel {
+  background:#161b22;
+  padding:15px;
+  margin-bottom:15px;
+  border-radius:10px;
+}
+
+.terminal {
+  background:black;
+  height:300px;
+  overflow:auto;
+  padding:10px;
+  border-radius:8px;
+}
+
+input {
+  width:75%;
+  padding:10px;
+  background:black;
+  color:#00ff9f;
+  border:1px solid #00ff9f;
+}
+
+button {
+  padding:10px;
+  background:#00ff9f;
+  border:none;
+  cursor:pointer;
+  margin-left:5px;
+}
+
+.tabs button {
+  margin-right:10px;
+}
+
+.hidden {
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <h2>🧠 NETRA by SpyMehra 🔥</h2>
+  <p>Status: ONLINE | Mode: OFFLINE AI</p>
+</div>
+
+<div class="container">
+
+<!-- Tabs -->
+<div class="panel tabs">
+  <button onclick="showTab('cmd')">Command</button>
+  <button onclick="showTab('scan')">Async Scan</button>
+  <button onclick="showTab('upload')">APK Analyzer</button>
+  <button onclick="showTab('logs')">Logs</button>
+  <button onclick="showTab('report')">Report</button>
+</div>
+
+<!-- COMMAND -->
+<div id="cmd" class="panel">
+  <input id="cmdInput" placeholder="Enter command..." />
+  <button onclick="send()">Run</button>
+
+  <div class="terminal" id="output"></div>
+</div>
+
+<!-- ASYNC SCAN -->
+<div id="scan" class="panel hidden">
+  <h3>⚡ Async Scan</h3>
+  <input id="target" placeholder="Enter target (127.0.0.1)" />
+  <button onclick="startScan()">Start Scan</button>
+
+  <p>Status: <span id="status">idle</span></p>
+  <pre id="scanResult"></pre>
+</div>
+
+<!-- APK ANALYZER -->
+<div id="upload" class="panel hidden">
+  <h3>📱 APK Analyzer</h3>
+  <input type="file" id="file"/>
+  <button onclick="upload()">Analyze</button>
+
+  <pre id="apkResult"></pre>
+</div>
+
+<!-- LOGS -->
+<div id="logs" class="panel hidden">
+  <button onclick="loadLogs()">Load Logs</button>
+  <pre id="logBox"></pre>
+</div>
+
+<!-- REPORT -->
+<div id="report" class="panel hidden">
+  <button onclick="loadReport()">Generate Report</button>
+  <button onclick="downloadPDF()">Download PDF</button>
+  <pre id="reportBox"></pre>
+</div>
+
+</div>
+
+<script>
+
+// 🔁 Tabs
+function showTab(tab){
+  ["cmd","scan","upload","logs","report"].forEach(t=>{
+    document.getElementById(t).classList.add("hidden");
+  });
+  document.getElementById(tab).classList.remove("hidden");
+}
+
+// 🚀 COMMAND
+async function send(){
+ let cmd = document.getElementById("cmdInput").value;
+
+ let res = await fetch("/command",{
+   method:"POST",
+   headers:{
+     "Content-Type":"application/json",
+     "Authorization":"netra123"
+   },
+   body:JSON.stringify({
+     text: cmd,
+     workspace: "default"
+   })
+ });
+
+ let data = await res.json();
+
+ let out = document.getElementById("output");
+
+ out.innerHTML += `
+ <br><span style="color:white">> ${cmd}</span>
+ <br>NETRA: ${data.response || "No response"}
+ `;
+
+ out.scrollTop = out.scrollHeight;
+}
+
+// ⚡ ASYNC SCAN
+let currentTask = null;
+
+async function startScan(){
+ let target = document.getElementById("target").value;
+
+ let res = await fetch(`/scan_async?target=${target}`,{
+   method:"POST"
+ });
+
+ let data = await res.json();
+ currentTask = data.task_id;
+
+ document.getElementById("status").innerText = "running";
+ pollStatus();
+}
+
+async function pollStatus(){
+ if(!currentTask) return;
+
+ let res = await fetch(`/task/${currentTask}`);
+ let data = await res.json();
+
+ if(data.status === "running"){
+   document.getElementById("status").innerText = "running...";
+   setTimeout(pollStatus, 1500);
+ } else {
+   document.getElementById("status").innerText = "done";
+   document.getElementById("scanResult").innerText = data.result;
+ }
+}
+
+// 📱 APK ANALYZER
+async function upload(){
+ let f = document.getElementById("file").files[0];
+ let fd = new FormData();
+ fd.append("file", f);
+
+ let res = await fetch("/upload",{
+   method:"POST",
+   body: fd
+ });
+
+ let data = await res.json();
+ document.getElementById("apkResult").innerText = data.response;
+}
+
+// 📜 LOGS
+async function loadLogs(){
+ let res = await fetch("/workspace/default");
+ let data = await res.json();
+
+ document.getElementById("logBox").innerText =
+   JSON.stringify(data, null, 2);
+}
+
+// 📊 REPORT
+async function loadReport(){
+ let res = await fetch("/report");
+ let data = await res.json();
+
+ document.getElementById("reportBox").innerText = data.report;
+}
+
+// 📄 PDF
+function downloadPDF(){
+ window.open("/report/pdf", "_blank");
+}
+
+</script>
+
+</body>
+</html>
